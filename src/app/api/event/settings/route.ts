@@ -5,17 +5,17 @@ export const dynamic = 'force-dynamic';
 
 const DEFAULT_SETTINGS = {
   id: '00000000-0000-0000-0000-000000000001',
-  title: 'RANGILO RAAS 2026',
-  subtitle: 'THE BIGGEST GARBA FESTIVAL OF JODHPUR • HOUSE OF CHAOS',
-  date: '18 & 19 OCT 2026',
-  time: '7:00 PM ONWARDS',
-  venue: 'FILOS 24/7',
-  address: 'Filos 24/7, Jodhpur, Rajasthan',
-  accent_color: 'pink',
-  lineup_artist: 'RANGILO RAAS 2026',
-  lineup_genre: '2 DAYS OF NON-STOP GARBA & DANDIYA',
+  title: 'THE LAST CALL',
+  subtitle: 'NEW YEAR NIGHT • HOUSE OF CHAOS',
+  date: '31 DEC 2026',
+  time: '8:00 PM ONWARDS',
+  venue: 'CLUB NIRVANA',
+  address: 'Club Nirvana Premium Catering & Party Lawns, Opposite Nirali Dhani, Sidhnath Road, Chopasni Road, Jodhpur-342003, Rajasthan',
+  accent_color: 'red',
+  lineup_artist: 'THE LAST CALL',
+  lineup_genre: 'NEW YEAR NIGHT • LIVE DJ & MUSIC',
   support_artist: 'HOUSE OF CHAOS',
-  support_genre: '2-Day Season Pass & Single Day Early Bird Passes'
+  support_genre: 'EVENTS • EXPERIENCES • MEMORIES'
 };
 
 export async function GET() {
@@ -67,16 +67,16 @@ export async function POST(request: Request) {
       .upsert({
         id: DEFAULT_SETTINGS.id,
         title,
-        subtitle: subtitle || '',
-        date: date || '16 AUG 2026 (SUNDAY)',
-        time: time || '8:00 PM ONWARDS',
+        subtitle: subtitle || DEFAULT_SETTINGS.subtitle,
+        date: date || DEFAULT_SETTINGS.date,
+        time: time || DEFAULT_SETTINGS.time,
         venue,
-        address: address || 'Jodhpur',
+        address: address || DEFAULT_SETTINGS.address,
         accent_color,
-        lineup_artist: lineup_artist || 'ROCKSTAR (Ranbir Kapoor, Nargis Fakhri)',
-        lineup_genre: lineup_genre || 'BOLLYWOOD MOVIE EXPERIENCE',
-        support_artist: support_artist || 'HOUSE OF CHAOS',
-        support_genre: support_genre || 'Phase 1 Pass ₹399 (Incl. ₹300 Cover)'
+        lineup_artist: lineup_artist || DEFAULT_SETTINGS.lineup_artist,
+        lineup_genre: lineup_genre || DEFAULT_SETTINGS.lineup_genre,
+        support_artist: support_artist || DEFAULT_SETTINGS.support_artist,
+        support_genre: support_genre || DEFAULT_SETTINGS.support_genre
       })
       .select('*')
       .single();

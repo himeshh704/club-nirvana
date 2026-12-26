@@ -3,18 +3,18 @@ import "./globals.css";
 import SWRegister from "@/components/swRegister";
 
 export const metadata: Metadata = {
-  title: "madsphere-qr-generator",
-  description: "MadSphere Secure Ticket Pass Engine and Offline validation gateway.",
+  title: "THE LAST CALL — New Year Night | House of Chaos",
+  description: "Official digital entry passes and offline QR gate scanner for THE LAST CALL — New Year Night on 31 Dec 2026 at Club Nirvana, Jodhpur.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "MadSphere Pass"
+    title: "The Last Call"
   }
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060608",
+  themeColor: "#070204",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

@@ -7,20 +7,20 @@
  * Ensures no price is displayed on guest pass, in QR codes, or in WhatsApp share messages.
  * 
  * Examples:
- *   "2-Day Phase 1 - Solo (₹699)" -> "2-Day Phase 1 - Solo"
- *   "2-Day Phase 1 - Couple (₹999/-)" -> "2-Day Phase 1 - Couple"
- *   "Small Table (₹7,999 | ₹2,500 Cover | 4-6 Guests) [Table 1 - 6 Guests]" 
- *     -> "Small Table (4-6 Guests) [Table 1 - 6 Guests]"
- *   "VIP Pass ₹1500" -> "VIP Pass"
+ *   "Stag Entry (₹1,000)" -> "Stag Entry"
+ *   "Couple Entry (₹2,000/-)" -> "Couple Entry"
+ *   "Table for 6 Persons (₹8,000 | Full Cover) [Table 1 - 6 Guests]"
+ *     -> "Table for 6 Persons [Table 1 - 6 Guests]"
+ *   "Ladies Entry ₹700" -> "Ladies Entry"
  */
 export function cleanPassCategory(category?: string | null): string {
-  if (!category) return 'Official Pass';
+  if (!category) return 'Official Entry Pass';
   return category
-    // Remove (₹7,999 | ₹2,500 Cover | 4-6 Guests) -> (4-6 Guests)
-    .replace(/\(\s*₹[\d,]+(?:\s*\/\s*-)?(?:\s*\|\s*₹[\d,]+(?:\s*Cover)?)*(?:\s*\|\s*([^)]+))?\)/gi, (_, extra) => extra ? `(${extra.trim()})` : '')
-    // Remove standard price in parens: (₹699), (₹699/-), (Rs. 699), (Rs 699), ($699)
+    // Remove (₹8,000 | Full Cover) or (₹8,000 | ₹2,500 Cover | 6 Persons)
+    .replace(/\(\s*₹[\d,]+(?:\s*\/\s*-)?(?:\s*\|\s*(?:Full\s*Cover|₹[\d,]+(?:\s*Cover)?))*(?:\s*\|\s*([^)]+))?\)/gi, (_, extra) => extra ? `(${extra.trim()})` : '')
+    // Remove standard price in parens: (₹1000), (₹1,000/-), (Rs. 700), ($100)
     .replace(/\s*\(\s*(?:₹|rs\.?|inr|\$)?\s*[\d,]+(?:\s*\/\s*-)?\s*\)/gi, '')
-    // Remove standalone currency + amount: ₹699, ₹699/-, Rs. 699
+    // Remove standalone currency + amount: ₹1,000, ₹700/-, Rs. 700
     .replace(/\s*(?:₹|rs\.?|inr)\s*[\d,]+(?:\s*\/\s*-)?/gi, '')
     // Clean up any double spaces or dangling hyphens/pipes
     .replace(/\s{2,}/g, ' ')

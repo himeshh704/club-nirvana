@@ -28,10 +28,7 @@ interface Attendee {
   email: string;
   ticket_type: string;
   raw_ticket_type?: string;
-  valid_days?: 'both' | 'day_1' | 'day_2' | string;
   guest_count?: number;
-  day_1_scanned?: boolean;
-  day_2_scanned?: boolean;
   qr_token: string;
   is_used: boolean;
   used_at: string | null;
@@ -54,10 +51,10 @@ export default function AttendeeDirectory() {
 
   // Dynamic branding settings for WhatsApp share message text
   const [eventSettings, setEventSettings] = useState({
-    title: 'RANGILO RAAS 2026',
-    subtitle: 'THE BIGGEST GARBA FESTIVAL OF JODHPUR • HOUSE OF CHAOS',
-    venue: 'FILOS 24/7',
-    address: 'Filos 24/7, Jodhpur, Rajasthan'
+    title: 'THE LAST CALL',
+    subtitle: 'NEW YEAR NIGHT • HOUSE OF CHAOS',
+    venue: 'CLUB NIRVANA',
+    address: 'Club Nirvana Premium Catering & Party Lawns, Opposite Nirali Dhani, Sidhnath Road, Chopasni Road, Jodhpur-342003, Rajasthan'
   });
 
   const fetchAttendees = async () => {
@@ -105,7 +102,7 @@ export default function AttendeeDirectory() {
         if (data && data.title) {
           setEventSettings({
             title: data.title,
-            subtitle: data.subtitle || 'A BOLLYWOOD THEMED MOVIE EXPERIENCE',
+            subtitle: data.subtitle || 'NEW YEAR NIGHT • HOUSE OF CHAOS',
             venue: data.venue,
             address: data.address
           });
@@ -120,6 +117,7 @@ export default function AttendeeDirectory() {
     localStorage.removeItem('staff_user');
     localStorage.removeItem('staff_gate');
     localStorage.removeItem('staff_device');
+    document.cookie = 'staff_authenticated=; path=/; max-age=0; SameSite=Lax';
     router.push('/staff/login');
   };
 
@@ -227,7 +225,7 @@ export default function AttendeeDirectory() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleSendWhatsApp = (name: string, phone: string, qrToken: string, ticketType: string, validDays?: string) => {
+  const handleSendWhatsApp = (name: string, phone: string, qrToken: string, ticketType: string) => {
     let cleanNumber = phone.replace(/\D/g, '');
     if (cleanNumber.length === 10) {
       cleanNumber = '91' + cleanNumber; // Default to India country code
@@ -235,13 +233,7 @@ export default function AttendeeDirectory() {
     const cleanType = cleanPassCategory(ticketType);
     const passLink = `${window.location.origin}/pass/${qrToken}`;
 
-    const dateStr = validDays === 'day_1'
-      ? '18 OCT 2026 (Day 1 Only)'
-      : validDays === 'day_2'
-      ? '19 OCT 2026 (Day 2 Only)'
-      : '18 & 19 OCT 2026 (Both Days)';
-
-    const message = `Hey *${name}*! 💃🕺\n\nHere is your official entry pass for *${eventSettings.title} - ${eventSettings.subtitle || 'THE BIGGEST GARBA FESTIVAL OF JODHPUR'}*!\n\n📅 Event Date: *${dateStr}*\n⏰ Time: *7:00 PM ONWARDS*\n🎟️ Pass Category: *${cleanType}*\n📍 Venue: *${eventSettings.venue || 'Filos 24/7, Jodhpur, Rajasthan'}*\n\nPass Link: ${passLink}\n\nPlease keep your QR code ready at the gate for scanning! See you at Rangilo Raas 2026! 🎉`;
+    const message = `Hey *${name}*! 🥂\n\nHere is your official entry pass for *${eventSettings.title} — ${eventSettings.subtitle || 'NEW YEAR NIGHT'}*!\n\n📅 Event Date: *31 DEC 2026*\n⏰ Time: *8:00 PM ONWARDS*\n🎟️ Pass Category: *${cleanType}*\n📍 Venue: *${eventSettings.venue}, ${eventSettings.address}*\n\nPass Link: ${passLink}\n\nPlease keep your QR code ready at the gate for scanning! See you at Club Nirvana! 🔥`;
     const waUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
     window.open(waUrl, '_blank');
   };
@@ -253,14 +245,14 @@ export default function AttendeeDirectory() {
       return;
     }
 
-    const headers = ['Ticket ID', 'Name', 'Phone', 'Email', 'Ticket Type', 'Valid Dates', 'Payment Method', 'Collected By', 'Checked In', 'Check-in Time', 'Banned Status'];
+    const headers = ['Ticket ID', 'Name', 'Phone', 'Email', 'Ticket Type', 'Event Date', 'Payment Method', 'Collected By', 'Checked In', 'Check-in Time', 'Banned Status'];
     const rows = filteredAttendees.map(a => [
       a.id,
       `"${a.name}"`,
       `"${a.phone}"`,
       a.email,
       `"${a.ticket_type}"`,
-      `"${a.valid_days === 'day_1' ? '18 Oct 2026 (Day 1 Only)' : a.valid_days === 'day_2' ? '19 Oct 2026 (Day 2 Only)' : '18 & 19 Oct 2026 (Both Days)'}"`,
+      `"31 Dec 2026"`,
       `"${a.payment_method || 'Complimentary'}"`,
       `"${a.collected_by || 'Super Admin'}"`,
       a.is_used ? 'YES' : 'NO',
@@ -274,7 +266,7 @@ export default function AttendeeDirectory() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `vanguard_attendee_list_${Date.now()}.csv`);
+    link.setAttribute("download", `the_last_call_attendees_${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -394,7 +386,7 @@ export default function AttendeeDirectory() {
         {(filterType.includes('VIP') || filterType.includes('Group')) && (
           <div className="mb-4 rounded-2xl bg-[#cca43b]/10 border border-[#cca43b]/30 px-5 py-3 text-xs text-[#ffe082] font-bold flex items-center justify-between">
             <span>🍾 {filterType} Passes Booked: {filteredAttendees.length}</span>
-            <span>Total Expected Headcount (Pax): {filteredAttendees.reduce((sum, a) => sum + (a.ticket_type?.match(/-\s*(\d+)\s*Guests?/i)?.[1] ? +a.ticket_type.match(/-\s*(\d+)\s*Guests?/i)![1] : 1), 0)}</span>
+            <span>Total Expected Headcount (Pax): {filteredAttendees.reduce((sum, a) => sum + getTicketGuestCount(a.ticket_type, a.guest_count), 0)}</span>
           </div>
         )}
 
@@ -405,7 +397,7 @@ export default function AttendeeDirectory() {
               <thead>
                 <tr className="border-b border-zinc-900 text-zinc-500 text-xs font-semibold uppercase bg-black/20 whitespace-nowrap">
                   <th className="py-4 px-6">Attendee Info</th>
-                  <th className="py-4 px-4">Ticket Type & Dates</th>
+                  <th className="py-4 px-4">Ticket Type &amp; Event Date</th>
                   <th className="py-4 px-4">Payment & Collector</th>
                   <th className="py-4 px-4">Pass Sharing Link</th>
                   <th className="py-4 px-4">Gate Status</th>
@@ -452,14 +444,8 @@ export default function AttendeeDirectory() {
                           </span>
 
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                              attendee.valid_days === 'day_1'
-                                ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                                : attendee.valid_days === 'day_2'
-                                ? 'bg-purple-500/10 border-purple-500/30 text-purple-300'
-                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                            }`}>
-                              📅 {attendee.valid_days === 'day_1' ? '18 Oct (Day 1)' : attendee.valid_days === 'day_2' ? '19 Oct (Day 2)' : '18 & 19 Oct (Both Days)'}
+                            <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-md border bg-amber-500/10 border-amber-500/30 text-amber-300">
+                              📅 31 Dec 2026
                             </span>
                             {getTicketGuestCount(attendee.ticket_type, attendee.guest_count) > 1 && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300">
@@ -506,7 +492,7 @@ export default function AttendeeDirectory() {
                           </button>
 
                           <button
-                            onClick={() => handleSendWhatsApp(attendee.name, attendee.phone, attendee.qr_token, attendee.ticket_type, attendee.valid_days)}
+                            onClick={() => handleSendWhatsApp(attendee.name, attendee.phone, attendee.qr_token, attendee.ticket_type)}
                             className="flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
                           >
                             <MessageSquare className="h-3.5 w-3.5" />
@@ -596,9 +582,9 @@ export default function AttendeeDirectory() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-8 pb-8 border-b border-zinc-900/60">
             <div className="footer-brand">
-              <a href="#" className="cursor-pointer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/IMG_3217.PNG" alt="Rangilo Raas 2026 Logo" className="h-12 object-contain" />
+              <a href="#" className="cursor-pointer block">
+                <span className="text-[10px] font-bold tracking-[0.3em] text-amber-400 uppercase block">House of Chaos</span>
+                <span className="text-lg font-black tracking-tight text-red-500 uppercase">THE LAST CALL</span>
               </a>
             </div>
 

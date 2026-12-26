@@ -14,9 +14,7 @@ export async function POST(request: Request) {
 
     const deviceName = scannerDevice || 'Gate Mobile App';
     const gateName = gate || 'Main Entry Gate';
-    
-    // Default scan date (Oct 18 = Day 1, Oct 19 = Day 2)
-    const activeScanDate = scanDate || 'Oct 18';
+    const activeScanDate = scanDate || '31 Dec 2026';
 
     // 0. Clean input token if scanner captured full URL
     let rawToken = String(qrToken).trim();
@@ -24,6 +22,11 @@ export async function POST(request: Request) {
       const match = rawToken.match(/ticket=([^&]+)/);
       if (match && match[1]) {
         rawToken = decodeURIComponent(match[1]);
+      }
+    } else if (rawToken.includes('/pass/')) {
+      const parts = rawToken.split('/pass/');
+      if (parts[1]) {
+        rawToken = decodeURIComponent(parts[1].split('?')[0].split('#')[0]);
       }
     }
 
@@ -52,14 +55,14 @@ export async function POST(request: Request) {
       if (ticketId) {
         const res = await supabaseAdmin
           .from('tickets')
-          .select('id, ticket_type, table_number, valid_days, is_used, used_at, day_1_scanned, day_1_scanned_at, day_2_scanned, day_2_scanned_at, is_banned, users(name)')
+          .select('id, ticket_type, is_used, used_at, is_banned, users(name)')
           .eq('id', ticketId)
           .maybeSingle();
         ticket = res.data;
       } else {
         const res = await supabaseAdmin
           .from('tickets')
-          .select('id, ticket_type, table_number, valid_days, is_used, used_at, day_1_scanned, day_1_scanned_at, day_2_scanned, day_2_scanned_at, is_banned, users(name)')
+          .select('id, ticket_type, is_used, used_at, is_banned, users(name)')
           .or(`id.eq.${rawToken},qr_token.eq.${rawToken}`)
           .maybeSingle();
         ticket = res.data;
@@ -70,16 +73,15 @@ export async function POST(request: Request) {
     }
 
     if (!payload && !ticket) {
-      return NextResponse.json({ 
-        status: 'invalid', 
-        message: 'Invalid Pass! Cryptographic signature mismatch. Counterfeit or fake ticket.' 
+      return NextResponse.json({
+        status: 'invalid',
+        message: 'Invalid Pass! Cryptographic signature mismatch. Counterfeit or fake ticket.'
       });
     }
 
-    const name = payloadName || (ticket as any)?.users?.name || 'Guest';
-    const ticketType = cleanPassCategory(ticket?.ticket_type || payloadTicketType || 'Rangilo Raas Pass');
-    const validDays = ticket?.valid_days || (payloadTicketType?.toLowerCase().includes('day 1') ? 'day_1' : payloadTicketType?.toLowerCase().includes('day 2') ? 'day_2' : 'both');
-    const groupDetails = getGroupDetails(ticketType, payloadGuestCount, payloadTable || ticket?.table_number);
+    const name = payloadName || ticket?.users?.name || 'Guest';
+    const ticketType = cleanPassCategory(ticket?.ticket_type || payloadTicketType || 'Official Entry Pass');
+    const groupDetails = getGroupDetails(ticketType, payloadGuestCount, payloadTable);
 
     // 3. Blacklist check
     if (ticket && ticket.is_banned) {
@@ -94,33 +96,12 @@ export async function POST(request: Request) {
       });
     }
 
-    // 4. Date Validity Enforcement
-    if (activeScanDate === 'Oct 18' && validDays === 'day_2') {
-      return NextResponse.json({
-        status: 'invalid_date',
-        guestName: name,
-        ticketType,
-        guestCount: groupDetails.count,
-        groupName: groupDetails.groupName,
-        isGroup: groupDetails.isGroup,
-        message: 'Invalid Pass Date! This pass is valid for Day 2 (Oct 19) Only.'
-      });
-    }
-
-    if (activeScanDate === 'Oct 19' && validDays === 'day_1') {
-      return NextResponse.json({
-        status: 'invalid_date',
-        guestName: name,
-        ticketType,
-        guestCount: groupDetails.count,
-        groupName: groupDetails.groupName,
-        isGroup: groupDetails.isGroup,
-        message: 'Invalid Pass Date! This pass was valid for Day 1 (Oct 18) Only.'
-      });
-    }
-
-    // 5. Today's Duplicate Entry Check
-    if (activeScanDate === 'Oct 18' && ticket?.day_1_scanned) {
+    // 4. Single-day one-time entry duplicate check
+    if (ticket?.is_used) {
+      const scannedTime = ticket.used_at || '';
+      const timeLabel = scannedTime
+        ? new Date(scannedTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'earlier';
       return NextResponse.json({
         status: 'already_used',
         guestName: name,
@@ -128,54 +109,36 @@ export async function POST(request: Request) {
         guestCount: groupDetails.count,
         groupName: groupDetails.groupName,
         isGroup: groupDetails.isGroup,
-        usedAt: ticket.day_1_scanned_at,
-        message: `Already checked in today (Day 1) at ${new Date(ticket.day_1_scanned_at || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        usedAt: scannedTime,
+        message: `Already checked in at ${timeLabel}. Duplicate entry blocked.`
       });
     }
 
-    if (activeScanDate === 'Oct 19' && ticket?.day_2_scanned) {
-      return NextResponse.json({
-        status: 'already_used',
-        guestName: name,
-        ticketType,
-        guestCount: groupDetails.count,
-        groupName: groupDetails.groupName,
-        isGroup: groupDetails.isGroup,
-        usedAt: ticket.day_2_scanned_at,
-        message: `Already checked in today (Day 2) at ${new Date(ticket.day_2_scanned_at || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-      });
-    }
-
-    // Single-use fallback check if not multi-day tracked
-    if (ticket?.is_used && validDays !== 'both' && !ticket.day_1_scanned && !ticket.day_2_scanned) {
-      return NextResponse.json({
-        status: 'already_used',
-        guestName: name,
-        ticketType,
-        guestCount: groupDetails.count,
-        groupName: groupDetails.groupName,
-        isGroup: groupDetails.isGroup,
-        usedAt: ticket.used_at,
-        message: `Ticket already used at ${new Date(ticket.used_at || '').toLocaleTimeString()}`
-      });
-    }
-
-    // 6. Execute atomic update
+    // 5. Execute atomic check-in update
     const now = new Date().toISOString();
     try {
-      const updatePayload: any = { is_used: true, used_at: now };
-      if (activeScanDate === 'Oct 18') {
-        updatePayload.day_1_scanned = true;
-        updatePayload.day_1_scanned_at = now;
-      } else {
-        updatePayload.day_2_scanned = true;
-        updatePayload.day_2_scanned_at = now;
-      }
-
-      await supabaseAdmin
+      const { data: updatedRows } = await supabaseAdmin
         .from('tickets')
-        .update(updatePayload)
-        .eq('id', ticketId);
+        .update({
+          is_used: true,
+          used_at: now
+        })
+        .eq('id', ticketId)
+        .eq('is_used', false)
+        .select('id');
+
+      if (ticket && (!updatedRows || updatedRows.length === 0)) {
+        return NextResponse.json({
+          status: 'already_used',
+          guestName: name,
+          ticketType,
+          guestCount: groupDetails.count,
+          groupName: groupDetails.groupName,
+          isGroup: groupDetails.isGroup,
+          usedAt: now,
+          message: 'Pass was just scanned at another gate. Duplicate entry blocked.'
+        });
+      }
 
       // Log checkin record
       await supabaseAdmin
@@ -197,15 +160,14 @@ export async function POST(request: Request) {
       status: 'valid',
       guestName: name,
       ticketType,
-      validDays,
       guestCount: groupDetails.count,
       groupName: groupDetails.groupName,
       isGroup: groupDetails.isGroup,
       scanDate: activeScanDate,
       entryTime: now,
-      message: groupDetails.isGroup 
-        ? `Admit exactly ${groupDetails.count} Members. Entry Granted for ${activeScanDate}.`
-        : `Welcome to Rangilo Raas! Entry Granted for ${activeScanDate}.`
+      message: groupDetails.isGroup
+        ? `Admit exactly ${groupDetails.count} Persons. Welcome to THE LAST CALL!`
+        : 'Welcome to THE LAST CALL — New Year Night! Entry Granted.'
     });
 
   } catch (error) {

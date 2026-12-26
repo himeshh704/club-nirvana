@@ -37,7 +37,7 @@ import QRCode from 'qrcode';
 import confetti from 'canvas-confetti';
 import { Html5Qrcode } from 'html5-qrcode';
 import { getOfflineTicketByToken, logOfflineCheckin } from '@/lib/indexedDb';
-import { cleanPassCategory, getGroupDetails } from '@/lib/formatters';
+import { cleanPassCategory, getGroupDetails, getTicketGuestCount } from '@/lib/formatters';
 
 interface DashboardStats {
   totalGuests: number;
@@ -95,30 +95,27 @@ export default function AdminPage() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [age, setAge] = useState('21');
+  const [age, setAge] = useState('18');
   const [gender, setGender] = useState('Male');
   const [instagram, setInstagram] = useState('');
-  const [ticketType, setTicketType] = useState('2-Day Phase 1 - Solo');
-  const [validDays, setValidDays] = useState<'both' | 'day_1' | 'day_2'>('both');
+  const [ticketType, setTicketType] = useState('Stag Entry');
   const [paymentStatus, setPaymentStatus] = useState('Complimentary');
   const [collectedBy, setCollectedBy] = useState('Super Admin');
-  const [ticketPrice, setTicketPrice] = useState('699');
+  const [ticketPrice, setTicketPrice] = useState('1000');
   const [isCustomPrice, setIsCustomPrice] = useState(false);
   
   // Group & VIP Table state
-  const [tableTier, setTableTier] = useState('Small Group / Table (4-6 Guests)');
+  const [tableTier, setTableTier] = useState('Table for 6 Persons (Full Cover)');
   const [tableNumber, setTableNumber] = useState('Table 1');
   const [tableGuestCount, setTableGuestCount] = useState('6');
-  const [tablePrice, setTablePrice] = useState('7999');
+  const [tablePrice, setTablePrice] = useState('8000');
   const [isCustomTablePrice, setIsCustomTablePrice] = useState(false);
-  const [tableValidDays, setTableValidDays] = useState<'both' | 'day_1' | 'day_2'>('both');
   
   // Creation States
   const [generating, setGenerating] = useState(false);
   const [generatedTicket, setGeneratedTicket] = useState<{
     ticketId: string;
     ticketType: string;
-    validDays?: 'both' | 'day_1' | 'day_2';
     guestCount?: number;
     qrToken: string;
     guestName: string;
@@ -139,13 +136,13 @@ export default function AdminPage() {
   const [bulkResults, setBulkResults] = useState<any[]>([]);
   const [bulkSummary, setBulkSummary] = useState<any>(null);
   const [soundAlertsEnabled, setSoundAlertsEnabled] = useState(true);
-  const [brandTitle, setBrandTitle] = useState('रंगीलो रास 2026');
-  const [brandSubtitle, setBrandSubtitle] = useState('THE BIGGEST GARBA FESTIVAL OF JODHPUR • HOUSE OF CHAOS');
-  const [brandDate, setBrandDate] = useState('18 & 19 OCT 2026');
-  const [brandTime, setBrandTime] = useState('7:00 PM ONWARDS');
-  const [brandVenue, setBrandVenue] = useState('FILOS 24/7');
-  const [brandAddress, setBrandAddress] = useState('Filos 24/7, Jodhpur, Rajasthan');
-  const [brandColor, setBrandColor] = useState('pink');
+  const [brandTitle, setBrandTitle] = useState('THE LAST CALL');
+  const [brandSubtitle, setBrandSubtitle] = useState('NEW YEAR NIGHT • HOUSE OF CHAOS');
+  const [brandDate, setBrandDate] = useState('31 DEC 2026');
+  const [brandTime, setBrandTime] = useState('8:00 PM ONWARDS');
+  const [brandVenue, setBrandVenue] = useState('CLUB NIRVANA');
+  const [brandAddress, setBrandAddress] = useState('Club Nirvana Premium Catering & Party Lawns, Opposite Nirali Dhani, Sidhnath Road, Chopasni Road, Jodhpur-342003, Rajasthan');
+  const [brandColor, setBrandColor] = useState('red');
   const [savingBranding, setSavingBranding] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -172,10 +169,10 @@ export default function AdminPage() {
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
 
   // Lineup & Support States
-  const [brandLineupArtist, setBrandLineupArtist] = useState('MIDNIGHT MADNESS');
-  const [brandLineupGenre, setBrandLineupGenre] = useState('NONSTOP MUSIC. ZERO REGRETS.');
-  const [brandSupportArtist, setBrandSupportArtist] = useState('BOLLY TECH');
-  const [brandSupportGenre, setBrandSupportGenre] = useState('Early Bird Pass ₹1000 (First 3 Girls FREE)');
+  const [brandLineupArtist, setBrandLineupArtist] = useState('THE LAST CALL');
+  const [brandLineupGenre, setBrandLineupGenre] = useState('NEW YEAR NIGHT • LIVE DJ & MUSIC');
+  const [brandSupportArtist, setBrandSupportArtist] = useState('HOUSE OF CHAOS');
+  const [brandSupportGenre, setBrandSupportGenre] = useState('EVENTS • EXPERIENCES • MEMORIES');
 
   // Fetch metrics and recent scans
   const fetchMetrics = async (customRole?: string, customUser?: string) => {
@@ -203,7 +200,7 @@ export default function AdminPage() {
         const total = list.length;
         const checked = list.filter((t: any) => t.is_used).length;
         const vip = list.filter((t: any) => /vip|table|group/i.test(t.ticket_type || '')).length;
-        const vipPax = list.reduce((sum: number, t: any) => sum + (/vip|table|group/i.test(t.ticket_type || '') ? +(t.ticket_type?.match(/-\s*(\d+)\s*Guests?/i)?.[1] || 1) : 0), 0);
+        const vipPax = list.reduce((sum: number, t: any) => sum + (/vip|table|group/i.test(t.ticket_type || '') ? getTicketGuestCount(t.ticket_type, t.guest_count) : 0), 0);
         
         setStats({
           totalGuests: total,
@@ -471,10 +468,10 @@ export default function AdminPage() {
           setBrandVenue(data.venue);
           setBrandAddress(data.address);
           setBrandColor(data.accent_color);
-          setBrandLineupArtist(data.lineup_artist || 'KAYLA (Berlin)');
-          setBrandLineupGenre(data.lineup_genre || 'DEEP NOIR / TECHNO');
-          setBrandSupportArtist(data.support_artist || 'AETHER SOUNDS');
-          setBrandSupportGenre(data.support_genre || 'MELODIC PROGRESSIVE');
+          setBrandLineupArtist(data.lineup_artist || 'THE LAST CALL');
+          setBrandLineupGenre(data.lineup_genre || 'NEW YEAR NIGHT • LIVE DJ & MUSIC');
+          setBrandSupportArtist(data.support_artist || 'HOUSE OF CHAOS');
+          setBrandSupportGenre(data.support_genre || 'EVENTS • EXPERIENCES • MEMORIES');
         }
       }
     } catch (error) {
@@ -576,6 +573,7 @@ export default function AdminPage() {
     localStorage.removeItem('staff_user');
     localStorage.removeItem('staff_gate');
     localStorage.removeItem('staff_device');
+    document.cookie = 'staff_authenticated=; path=/; max-age=0; SameSite=Lax';
     router.push('/staff/login');
   };
 
@@ -593,8 +591,8 @@ export default function AdminPage() {
     }
 
     const parsedAge = parseInt(String(age), 10);
-    if (isNaN(parsedAge) || parsedAge < 21) {
-      alert('Age Limit Restriction: All guests must be 21 years of age or older.');
+    if (isNaN(parsedAge) || parsedAge < 18) {
+      alert('Age Limit Restriction: All guests must be 18 years of age or older.');
       return;
     }
 
@@ -620,7 +618,6 @@ export default function AdminPage() {
           gender,
           instagram: '',
           ticket_type: cleanCategory,
-          valid_days: validDays,
           payment_method: formattedPaymentMethod,
           price: effectivePrice,
           collected_by: userRole === 'Manager' ? loggedUser : collectedBy
@@ -644,7 +641,6 @@ export default function AdminPage() {
         setGeneratedTicket({
           ticketId: data.ticketId,
           ticketType: cleanPassCategory(data.ticketType),
-          validDays: validDays,
           qrToken: data.qrToken,
           guestName: data.guestName,
           guestPhone: phone,
@@ -680,17 +676,15 @@ export default function AdminPage() {
     }
 
     const parsedAge = parseInt(String(age), 10);
-    if (isNaN(parsedAge) || parsedAge < 21) {
-      alert('Age Limit Restriction: Primary Host / Group Leader must be 21 years of age or older.');
+    if (isNaN(parsedAge) || parsedAge < 18) {
+      alert('Age Limit Restriction: Primary Host / Group Leader must be 18 years of age or older.');
       return;
     }
 
-    // Strip any generic (4-6 Guests) range from the selected tier name so it doesn't contradict tableGuestCount
-    const cleanTier = cleanPassCategory(tableTier).replace(/\s*\(\s*\d+\s*-\s*\d+\s*Guests?\s*\)/gi, '').trim();
-    const datePrefix = tableValidDays === 'day_1' ? 'Day 1' : tableValidDays === 'day_2' ? 'Day 2' : '2-Day';
-    const groupIdentifier = tableNumber.trim() || 'Group Reservation';
+    const cleanTier = cleanPassCategory(tableTier).replace(/\s*\(\s*Full\s*Cover\s*\)/gi, '').trim();
+    const groupIdentifier = tableNumber.trim() || 'VIP Table';
     const parsedGuestCount = parseInt(String(tableGuestCount), 10) || 1;
-    const fullTableType = `${datePrefix} - ${cleanTier} [${groupIdentifier} - ${parsedGuestCount} Guests]`;
+    const fullTableType = `${cleanTier} [${groupIdentifier} - ${parsedGuestCount} Guests]`;
     const effectiveTablePrice = paymentStatus === 'Complimentary' ? '0' : (tablePrice.trim() || '0');
     const formattedPaymentMethod = paymentStatus === 'Complimentary' 
       ? 'Complimentary' 
@@ -713,7 +707,6 @@ export default function AdminPage() {
           instagram: '',
           ticket_type: fullTableType,
           table_number: groupIdentifier,
-          valid_days: tableValidDays,
           guest_count: parsedGuestCount,
           tableGuestCount: parsedGuestCount,
           payment_method: formattedPaymentMethod,
@@ -735,7 +728,6 @@ export default function AdminPage() {
         setGeneratedTicket({
           ticketId: data.ticketId,
           ticketType: cleanPassCategory(fullTableType),
-          validDays: tableValidDays,
           guestCount: parsedGuestCount,
           qrToken: data.qrToken,
           guestName: name,
@@ -781,7 +773,7 @@ export default function AdminPage() {
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: 'Vanguard Entry Pass',
+          title: 'THE LAST CALL Entry Pass',
           text: `Here is the signed QR entrance pass for ${generatedTicket.guestName}!`
         });
       } else {
@@ -811,16 +803,8 @@ export default function AdminPage() {
     }
     
     const cleanCategory = cleanPassCategory(generatedTicket.ticketType);
-    let dateStr = brandDate;
-    if (generatedTicket.validDays === 'day_1' || cleanCategory.toLowerCase().includes('day 1')) {
-      dateStr = '18 OCT 2026 (Day 1 Only)';
-    } else if (generatedTicket.validDays === 'day_2' || cleanCategory.toLowerCase().includes('day 2')) {
-      dateStr = '19 OCT 2026 (Day 2 Only)';
-    } else if (generatedTicket.validDays === 'both' || cleanCategory.toLowerCase().includes('2-day')) {
-      dateStr = '18 & 19 OCT 2026 (Both Days)';
-    }
-
-    const message = `Hey *${generatedTicket.guestName}*! 💃🕺\n\nHere is your entry pass for *${brandTitle} - ${brandSubtitle}*!\n\n📅 Event Dates: *${dateStr}*\n⏰ Time: *${brandTime}*\n🎟️ Pass Category: *${cleanCategory}*\n📍 Venue: *${brandVenue}, ${brandAddress}*\n\nPass Link: ${generatedTicket.linkUrl}\n\nPlease keep this QR code ready at the gate for scanning! See you at the Garba grounds! 🎉`;
+    const groupLine = (generatedTicket.guestCount || 1) > 1 ? `\n👥 Admits: *${generatedTicket.guestCount} Persons*` : '';
+    const message = `Hey *${generatedTicket.guestName}*! 🥂\n\nHere is your official entry pass for *${brandTitle} — ${brandSubtitle}*!\n\n📅 Date: *${brandDate}*\n⏰ Time: *${brandTime}*\n🎟️ Pass Category: *${cleanCategory}*${groupLine}\n📍 Venue: *${brandVenue}, ${brandAddress}*\n\nPass Link: ${generatedTicket.linkUrl}\n\nPlease keep this QR code ready at the gate for scanning! See you at Club Nirvana! 🔥`;
     const waUrl = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
     window.open(waUrl, '_blank');
   };
@@ -860,11 +844,11 @@ export default function AdminPage() {
   };
 
   const handleDownloadSampleCSV = () => {
-    const sample = 'Name,Phone,Email,Age,Gender,TicketType\nArjun Sharma,9876543210,arjun@example.com,24,Male,VIP\nPriya Patel,9811223344,priya@example.com,23,Female,Regular\nRohan Mehta,9711223355,rohan@example.com,26,Male,Couple';
+    const sample = 'Name,Phone,Email,Age,Gender,TicketType\nArjun Sharma,9876543210,arjun@example.com,24,Male,Stag Entry\nPriya Patel,9811223344,priya@example.com,23,Female,Ladies Entry\nRohan Mehta,9711223355,rohan@example.com,26,Couple,Couple Entry';
     const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'vanguard_guest_import_sample.csv';
+    link.download = 'the_last_call_guest_import_sample.csv';
     link.click();
   };
 
@@ -927,7 +911,7 @@ export default function AdminPage() {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `vanguard_bulk_passes_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `the_last_call_bulk_passes_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
   };
 
@@ -937,15 +921,7 @@ export default function AdminPage() {
     if (cleanNumber.length === 10) cleanNumber = '91' + cleanNumber;
     const cleanCategory = cleanPassCategory(ticket.ticket_type);
     const passLink = `${window.location.origin}/pass/${ticket.qr_token}`;
-    let dateStr = brandDate;
-    if (ticket.valid_days === 'day_1' || cleanCategory.toLowerCase().includes('day 1')) {
-      dateStr = '18 OCT 2026 (Day 1 Only)';
-    } else if (ticket.valid_days === 'day_2' || cleanCategory.toLowerCase().includes('day 2')) {
-      dateStr = '19 OCT 2026 (Day 2 Only)';
-    } else if (ticket.valid_days === 'both' || cleanCategory.toLowerCase().includes('2-day')) {
-      dateStr = '18 & 19 OCT 2026 (Both Days)';
-    }
-    const message = `Hey *${ticket.name}*! 💃🕺\n\nHere is your official entry pass for *${brandTitle} - ${brandSubtitle}*!\n\n📅 Event Dates: *${dateStr}*\n⏰ Time: *${brandTime}*\n🎟️ Pass Category: *${cleanCategory}*\n📍 Venue: *${brandVenue}, ${brandAddress}*\n\nPass Link: ${passLink}\n\nPlease keep your QR code ready at the gate for scanning! See you at Rangilo Raas 2026! 🎉`;
+    const message = `Hey *${ticket.name}*! 🥂\n\nHere is your official entry pass for *${brandTitle} — ${brandSubtitle}*!\n\n📅 Date: *${brandDate}*\n⏰ Time: *${brandTime}*\n🎟️ Pass Category: *${cleanCategory}*\n📍 Venue: *${brandVenue}, ${brandAddress}*\n\nPass Link: ${passLink}\n\nPlease keep your QR code ready at the gate for scanning! See you at Club Nirvana! 🔥`;
     window.open(`https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`, '_blank');
   };
 
@@ -981,25 +957,24 @@ export default function AdminPage() {
 
   const handleExportAttendeesCSV = () => {
     if (allTickets.length === 0) return;
-    const headers = ['Guest Name', 'Phone Number', 'Ticket Category', 'Valid Days', 'Payment Method', 'Collected By', 'Check-in Status', 'Day 1 Scanned', 'Day 2 Scanned', 'Ticket ID', 'Pass Link'];
+    const headers = ['Guest Name', 'Phone Number', 'Ticket Category', 'Event Date', 'Payment Method', 'Collected By', 'Check-in Status', 'Checked In At', 'Ticket ID', 'Pass Link'];
     const rows = allTickets.map(t => [
       `"${t.name}"`,
       `"${t.phone}"`,
       `"${t.ticket_type}"`,
-      `"${t.valid_days || 'both'}"`,
+      `"${brandDate}"`,
       `"${t.payment_method || 'Complimentary'}"`,
       `"${t.collected_by || 'Super Admin'}"`,
       `"${t.is_banned ? 'BANNED' : t.is_used ? 'CHECKED IN' : 'REMAINING'}"`,
-      `"${t.day_1_scanned ? 'YES' : 'NO'}"`,
-      `"${t.day_2_scanned ? 'YES' : 'NO'}"`,
+      `"${t.used_at ? new Date(t.used_at).toLocaleString() : 'N/A'}"`,
       `"${t.id}"`,
-      `"${window.location.origin}/?ticket=${t.qr_token}"`
+      `"${window.location.origin}/pass/${t.qr_token}"`
     ]);
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `Rangilo_Raas_Attendees_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `The_Last_Call_Attendees_Report_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
   };
 
@@ -1021,9 +996,9 @@ export default function AdminPage() {
     if (attendeeStatusFilter === 'Checked In') return t.is_used;
     if (attendeeStatusFilter === 'Remaining') return !t.is_used && !t.is_banned;
     if (attendeeStatusFilter === 'Blacklisted') return t.is_banned;
-    if (attendeeStatusFilter === '2-Day Pass') return t.valid_days === 'both' || (t.ticket_type || '').toLowerCase().includes('2-day');
-    if (attendeeStatusFilter === 'Day 1 Only') return t.valid_days === 'day_1' || (t.ticket_type || '').toLowerCase().includes('day 1');
-    if (attendeeStatusFilter === 'Day 2 Only') return t.valid_days === 'day_2' || (t.ticket_type || '').toLowerCase().includes('day 2');
+    if (attendeeStatusFilter === 'Stag') return (t.ticket_type || '').toLowerCase().includes('stag');
+    if (attendeeStatusFilter === 'Couple') return (t.ticket_type || '').toLowerCase().includes('couple');
+    if (attendeeStatusFilter === 'Ladies') return (t.ticket_type || '').toLowerCase().includes('ladies');
     if (attendeeStatusFilter === 'Groups & Tables') return /table|group/i.test(t.ticket_type || '');
     if (attendeeStatusFilter === 'Cash') return (t.payment_method || '').startsWith('Cash');
     if (attendeeStatusFilter === 'UPI') return (t.payment_method || '').startsWith('UPI') || (t.payment_method || '').includes('UPI');
@@ -1044,6 +1019,15 @@ export default function AdminPage() {
   }
 
   const themes: Record<string, { bg: string; text: string; border: string; borderDashed: string; glow: string; textHover: string; badge: string }> = {
+    red: {
+      bg: 'bg-red-600',
+      text: 'text-red-500',
+      border: 'border-red-600',
+      borderDashed: 'border-red-500/40',
+      glow: 'shadow-red-600/20',
+      textHover: 'hover:text-red-400',
+      badge: 'bg-red-600/15 border-red-500/30 text-red-400'
+    },
     gold: {
       bg: 'bg-[#cca43b]',
       text: 'text-[#cca43b]',
@@ -1323,10 +1307,10 @@ export default function AdminPage() {
                   <option value="All">All Statuses & Types</option>
                   <option value="Checked In">Checked In Only</option>
                   <option value="Remaining">Remaining (Not Checked In)</option>
-                  <option value="Groups & Tables">Groups & VIP Tables</option>
-                  <option value="2-Day Pass">2-Day Season Passes (18 & 19 Oct)</option>
-                  <option value="Day 1 Only">Day 1 Passes (18 Oct Only)</option>
-                  <option value="Day 2 Only">Day 2 Passes (19 Oct Only)</option>
+                  <option value="Groups & Tables">Tables &amp; VIP Groups</option>
+                  <option value="Stag">Stag Entry Passes</option>
+                  <option value="Couple">Couple Entry Passes</option>
+                  <option value="Ladies">Ladies Entry Passes</option>
                   <option value="Cash">Cash Payments</option>
                   <option value="UPI">UPI / Online Payments</option>
                   <option value="Blacklisted">Blacklisted Guests</option>
@@ -1355,7 +1339,7 @@ export default function AdminPage() {
                   <tr>
                     <th className="p-3.5">Guest Name / Phone</th>
                     <th className="p-3.5">Category</th>
-                    <th className="p-3.5">Valid Days</th>
+                    <th className="p-3.5">Event Date</th>
                     <th className="p-3.5">Payment</th>
                     <th className="p-3.5">Collector</th>
                     <th className="p-3.5">Status</th>
@@ -1382,13 +1366,7 @@ export default function AdminPage() {
                           </span>
                         </td>
                         <td className="p-3.5 text-[11px]">
-                          {t.valid_days === 'day_1' ? (
-                            <span className="text-amber-400 font-semibold">18 Oct (Day 1)</span>
-                          ) : t.valid_days === 'day_2' ? (
-                            <span className="text-cyan-400 font-semibold">19 Oct (Day 2)</span>
-                          ) : (
-                            <span className="text-emerald-400 font-semibold">2-Day Pass (18 & 19 Oct)</span>
-                          )}
+                          <span className="text-amber-300 font-semibold">{brandDate}</span>
                         </td>
                         <td className="p-3.5">
                           <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-extrabold ${
@@ -1467,9 +1445,9 @@ export default function AdminPage() {
               <div>
                 <h3 className="text-lg font-extrabold tracking-wide flex items-center gap-2 uppercase">
                   <BarChart3 className={`h-5 w-5 ${activeTheme.text}`} />
-                  Rangilo Raas 2026 — Executive Reports & Financial Audit
+                  THE LAST CALL — Executive Reports &amp; Financial Audit
                 </h3>
-                <p className="text-xs text-zinc-500 mt-1">Complete financial logs, daily gate attendance velocity, and promoter collection audit</p>
+                <p className="text-xs text-zinc-500 mt-1">Complete financial logs, gate check-in progress (31 Dec 2026), and promoter collection audit</p>
               </div>
 
               <button
@@ -1484,42 +1462,24 @@ export default function AdminPage() {
             {/* Gate Attendance Breakdown */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="rounded-2xl bg-zinc-950 border border-zinc-850 p-5 space-y-2">
-                <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider block">Day 1 Gate Velocity (18 Oct)</span>
+                <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider block">Checked In (31 Dec 2026)</span>
                 <div className="flex items-baseline justify-between">
-                  <span className="text-3xl font-black text-white">
-                    {allTickets.filter(t => t.day_1_scanned || (t.is_used && (t.valid_days === 'day_1' || t.valid_days === 'both'))).length}
-                  </span>
-                  <span className="text-xs text-zinc-500 font-medium">
-                    / {allTickets.filter(t => t.valid_days === 'both' || t.valid_days === 'day_1').length} Valid Passes
-                  </span>
+                  <span className="text-3xl font-black text-white">{stats.checkedIn}</span>
+                  <span className="text-xs text-zinc-500 font-medium">/ {stats.totalGuests} Total Passes</span>
                 </div>
                 <div className="w-full bg-zinc-900 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-amber-400" 
-                    style={{ 
-                      width: `${Math.round((allTickets.filter(t => t.day_1_scanned).length / Math.max(1, allTickets.filter(t => t.valid_days === 'both' || t.valid_days === 'day_1').length)) * 100)}%` 
-                    }}
-                  ></div>
+                  <div className="h-full bg-amber-400" style={{ width: `${percentCheckedIn}%` }}></div>
                 </div>
               </div>
 
               <div className="rounded-2xl bg-zinc-950 border border-zinc-850 p-5 space-y-2">
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider block">Day 2 Gate Velocity (19 Oct)</span>
+                <span className="text-[10px] text-red-400 font-bold uppercase tracking-wider block">Remaining Arrivals</span>
                 <div className="flex items-baseline justify-between">
-                  <span className="text-3xl font-black text-white">
-                    {allTickets.filter(t => t.day_2_scanned || (t.is_used && t.valid_days === 'day_2')).length}
-                  </span>
-                  <span className="text-xs text-zinc-500 font-medium">
-                    / {allTickets.filter(t => t.valid_days === 'both' || t.valid_days === 'day_2').length} Valid Passes
-                  </span>
+                  <span className="text-3xl font-black text-white">{stats.remaining}</span>
+                  <span className="text-xs text-zinc-500 font-medium">{100 - percentCheckedIn}% Pending</span>
                 </div>
                 <div className="w-full bg-zinc-900 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-cyan-400" 
-                    style={{ 
-                      width: `${Math.round((allTickets.filter(t => t.day_2_scanned).length / Math.max(1, allTickets.filter(t => t.valid_days === 'both' || t.valid_days === 'day_2').length)) * 100)}%` 
-                    }}
-                  ></div>
+                  <div className="h-full bg-red-600" style={{ width: `${100 - percentCheckedIn}%` }}></div>
                 </div>
               </div>
 
@@ -1620,93 +1580,42 @@ export default function AdminPage() {
                       onChange={(e) => {
                         const val = e.target.value;
                         setTicketType(val);
-                        if (val.includes('Day 1')) setValidDays('day_1');
-                        else if (val.includes('Day 2')) setValidDays('day_2');
-                        else setValidDays('both');
 
-                        // Automatically suggest standard base price for tier unless manager/admin set custom
                         if (val.includes('Complimentary') || val.includes('Staff')) {
                           setPaymentStatus('Complimentary');
                           setTicketPrice('0');
                         } else if (!isCustomPrice) {
-                          if (val.includes('Solo') && val.includes('2-Day')) setTicketPrice('699');
-                          else if (val.includes('Couple') && val.includes('2-Day')) setTicketPrice('999');
-                          else if (val.includes('Group') && val.includes('2-Day')) setTicketPrice('5999');
-                          else if (val.includes('Solo')) setTicketPrice('599');
-                          else if (val.includes('Couple')) setTicketPrice('899');
-                          else if (val.includes('Group')) setTicketPrice('4999');
-                          else if (val.includes('VIP')) setTicketPrice('1500');
+                          if (val === 'Stag Entry') setTicketPrice('1000');
+                          else if (val === 'Couple Entry') setTicketPrice('2000');
+                          else if (val === 'Ladies Entry') setTicketPrice('700');
+                          else if (val.includes('6 Persons')) setTicketPrice('8000');
+                          else if (val.includes('9 Persons')) setTicketPrice('13000');
+                          else if (val.includes('VIP')) setTicketPrice('2500');
                         }
                       }}
                       className="w-full rounded-xl bg-zinc-950 border border-zinc-900 px-4 py-3 text-sm gold-border-glow text-white font-bold"
                     >
-                      <optgroup label="🎟️ 2-DAY PHASE 1 PASSES (18 & 19 OCT)">
-                        <option value="2-Day Phase 1 - Solo">2-Day Phase 1 - Solo</option>
-                        <option value="2-Day Phase 1 - Couple">2-Day Phase 1 - Couple</option>
-                        <option value="2-Day Phase 1 - Group of 10">2-Day Phase 1 - Group of 10</option>
-                      </optgroup>
-                      
-                      <optgroup label="🎟️ SINGLE DAY EARLY BIRD PASSES">
-                        <option value="Day 1 Early Bird - Solo">Day 1 Early Bird - Solo</option>
-                        <option value="Day 1 Early Bird - Couple">Day 1 Early Bird - Couple</option>
-                        <option value="Day 1 Early Bird - Group of 10">Day 1 Early Bird - Group of 10</option>
-                        <option value="Day 2 Early Bird - Solo">Day 2 Early Bird - Solo</option>
-                        <option value="Day 2 Early Bird - Couple">Day 2 Early Bird - Couple</option>
-                        <option value="Day 2 Early Bird - Group of 10">Day 2 Early Bird - Group of 10</option>
+                      <optgroup label="🎟️ ENTRY PASSES (31 DEC 2026)">
+                        <option value="Stag Entry">Stag Entry (₹1,000 — ₹700 F&amp;D + ₹300 Entry)</option>
+                        <option value="Couple Entry">Couple Entry (₹2,000 — ₹1,500 F&amp;D + ₹500 Entry)</option>
+                        <option value="Ladies Entry">Ladies Entry (₹700 — Full Cover F&amp;D)</option>
                       </optgroup>
 
-                      <optgroup label="👑 VIP & SPECIAL PASSES">
+                      <optgroup label="🍾 TABLE BOOKING (FULL COVER)">
+                        <option value="Table for 6 Persons">Table for 6 Persons (₹8,000 Full Cover)</option>
+                        <option value="Table for 9 Persons">Table for 9 Persons (₹13,000 Full Cover)</option>
+                      </optgroup>
+
+                      <optgroup label="👑 SPECIAL PASSES">
                         <option value="VIP Pass">VIP Pass</option>
-                        <option value="VIP Table Pass">VIP Table Pass</option>
                         <option value="Complimentary Pass">Complimentary Pass</option>
                         <option value="Staff Pass">Staff Pass</option>
                       </optgroup>
                     </select>
 
-                    {/* Date Validity Segmented Toggle */}
-                    <div className="pt-2">
-                      <label className="text-[11px] text-amber-400 uppercase tracking-wider block font-bold mb-1.5 flex items-center justify-between">
-                        <span>📅 Pass Date Validity</span>
-                        <span className="text-[10px] text-zinc-500 font-normal">Gate scan check</span>
-                      </label>
-                      <div className="grid grid-cols-3 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setValidDays('day_1')}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                            validDays === 'day_1'
-                              ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.35)]'
-                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-extrabold">📅 Day 1</span>
-                          <span className="text-[9px] opacity-80">18 Oct</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setValidDays('day_2')}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                            validDays === 'day_2'
-                              ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.35)]'
-                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-extrabold">📅 Day 2</span>
-                          <span className="text-[9px] opacity-80">19 Oct</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setValidDays('both')}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                            validDays === 'both'
-                              ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-black border-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.35)]'
-                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-extrabold">✨ Both Days</span>
-                          <span className="text-[9px] opacity-80">18 & 19 Oct</span>
-                        </button>
-                      </div>
+                    <div className="pt-1.5 flex items-center justify-between text-[11px] text-zinc-400">
+                      <span>📅 Single-Day Event: <strong className="text-amber-300">31 DEC 2026 • 8:00 PM ONWARDS</strong></span>
+                      <span className="text-red-400 font-semibold">One-time entry QR</span>
                     </div>
                   </div>
 
@@ -1735,13 +1644,11 @@ export default function AdminPage() {
                     {/* Quick Preset Buttons */}
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {[
-                        { label: '₹599', price: '599' },
-                        { label: '₹699', price: '699' },
-                        { label: '₹899', price: '899' },
-                        { label: '₹999', price: '999' },
-                        { label: '₹1,500', price: '1500' },
-                        { label: '₹4,999', price: '4999' },
-                        { label: '₹5,999', price: '5999' },
+                        { label: '₹700 (Ladies)', price: '700' },
+                        { label: '₹1,000 (Stag)', price: '1000' },
+                        { label: '₹2,000 (Couple)', price: '2000' },
+                        { label: '₹8,000 (Table 6)', price: '8000' },
+                        { label: '₹13,000 (Table 9)', price: '13000' },
                         ...(userRole === 'Admin' ? [{ label: '₹0 (Comp)', price: '0' }] : [])
                       ].map((preset) => {
                         const isSelected = !isCustomPrice && ticketPrice === preset.price;
@@ -1806,11 +1713,11 @@ export default function AdminPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs text-zinc-500 uppercase tracking-wider block">Age (21+ Only)</label>
+                      <label className="text-xs text-zinc-500 uppercase tracking-wider block">Age (18+)</label>
                       <input
                         type="number"
                         required
-                        min="21"
+                        min="18"
                         max="100"
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
@@ -1901,99 +1808,33 @@ export default function AdminPage() {
 
                 <form onSubmit={handleGenerateTableTicket} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Event Date Validity Selector */}
                     <div className="space-y-1.5 sm:col-span-2">
-                      <label className="text-xs text-amber-400 uppercase tracking-wider block font-bold flex items-center justify-between">
-                        <span>📅 Select Event Date Validity *</span>
-                        <span className="text-[10px] text-zinc-400 font-normal">Controls entrance date verification</span>
-                      </label>
-                      <div className="grid grid-cols-3 gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTableValidDays('day_1');
-                            if (!isCustomTablePrice) {
-                              setTablePrice(tableTier.includes('Big') ? '7999' : tableTier.includes('Large') ? '9999' : '4999');
-                            }
-                          }}
-                          className={`py-3 px-3 rounded-xl text-xs font-bold border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                            tableValidDays === 'day_1'
-                              ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.4)] scale-[1.02]'
-                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-extrabold text-sm">📅 Day 1 Only</span>
-                          <span className="text-[10px] font-semibold opacity-85">18 Oct 2026 (Sat)</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTableValidDays('day_2');
-                            if (!isCustomTablePrice) {
-                              setTablePrice(tableTier.includes('Big') ? '7999' : tableTier.includes('Large') ? '9999' : '4999');
-                            }
-                          }}
-                          className={`py-3 px-3 rounded-xl text-xs font-bold border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                            tableValidDays === 'day_2'
-                              ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.4)] scale-[1.02]'
-                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-extrabold text-sm">📅 Day 2 Only</span>
-                          <span className="text-[10px] font-semibold opacity-85">19 Oct 2026 (Sun)</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTableValidDays('both');
-                            if (!isCustomTablePrice) {
-                              setTablePrice(tableTier.includes('Big') ? '11999' : tableTier.includes('Large') ? '15000' : '7999');
-                            }
-                          }}
-                          className={`py-3 px-3 rounded-xl text-xs font-bold border transition flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                            tableValidDays === 'both'
-                              ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-black border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.45)] scale-[1.02]'
-                              : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          <span className="font-extrabold text-sm">✨ Both Days</span>
-                          <span className="text-[10px] font-semibold opacity-85">18 & 19 Oct (Full)</span>
-                        </button>
+                      <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 flex items-center justify-between text-xs">
+                        <span className="font-bold text-amber-300">📅 Event Date: 31 DEC 2026 (New Year Night)</span>
+                        <span className="text-zinc-300 font-semibold">8:00 PM Onwards • Club Nirvana</span>
                       </div>
                     </div>
 
                     <div className="space-y-1.5 sm:col-span-2">
-                      <label className="text-xs text-amber-400/90 uppercase tracking-wider block font-semibold">Group / Table Tier & Size *</label>
+                      <label className="text-xs text-amber-400/90 uppercase tracking-wider block font-semibold">Table Tier &amp; Size *</label>
                       <select
                         value={tableTier}
                         onChange={(e) => {
                           const val = e.target.value;
                           setTableTier(val);
-                          if (!isCustomTablePrice) {
-                            if (tableValidDays === 'both') {
-                              if (val.includes('Small')) setTablePrice('7999');
-                              else if (val.includes('Medium')) setTablePrice('9999');
-                              else if (val.includes('Big')) setTablePrice('11999');
-                              else if (val.includes('Large')) setTablePrice('15000');
-                              else setTablePrice('9999');
-                            } else {
-                              if (val.includes('Small')) setTablePrice('4999');
-                              else if (val.includes('Medium')) setTablePrice('5999');
-                              else if (val.includes('Big')) setTablePrice('7999');
-                              else if (val.includes('Large')) setTablePrice('9999');
-                              else setTablePrice('5999');
-                            }
+                          if (val.includes('6 Persons')) {
+                            setTableGuestCount('6');
+                            if (!isCustomTablePrice) setTablePrice('8000');
+                          } else if (val.includes('9 Persons')) {
+                            setTableGuestCount('9');
+                            if (!isCustomTablePrice) setTablePrice('13000');
                           }
                         }}
                         className="w-full rounded-xl bg-zinc-950 border border-amber-500/40 px-4 py-3 text-sm text-amber-300 font-semibold focus:outline-none focus:border-amber-400"
                       >
-                        <option value="Small Group / Table (4-6 Guests)">👥 Small Group / Table (4 to 6 Guests)</option>
-                        <option value="Medium Group / Table (6-8 Guests)">👥 Medium Group / Table (6 to 8 Guests)</option>
-                        <option value="Big Group / Table (8-10 Guests)">👑 Big Group / Table (8 to 10 Guests)</option>
-                        <option value="Large Group / VIP Lounge (10-15 Guests)">🍾 Large Group / VIP Lounge (10 to 15 Guests)</option>
-                        <option value="Custom Group Pass">✨ Custom Group Pass (Any Group Size)</option>
+                        <option value="Table for 6 Persons (Full Cover)">🍾 Table for 6 Persons — ₹8,000 (Full Cover)</option>
+                        <option value="Table for 9 Persons (Full Cover)">👑 Table for 9 Persons — ₹13,000 (Full Cover)</option>
+                        <option value="Custom VIP Table">✨ Custom VIP Table / Group</option>
                       </select>
                     </div>
 
@@ -2002,7 +1843,7 @@ export default function AdminPage() {
                       <div className="flex items-center justify-between">
                         <div>
                           <label className="text-xs text-amber-400 uppercase tracking-wider block font-bold">
-                            💰 Group Booking Price (₹) & Custom Rate
+                            💰 Table Booking Price (₹) &amp; Custom Rate
                           </label>
                           <p className="text-[10px] text-zinc-500">Internal price record • Hidden from attendee pass and QR</p>
                         </div>
@@ -2019,22 +1860,16 @@ export default function AdminPage() {
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {(tableValidDays === 'both' ? [
-                          { label: '₹7,999 (Small Group / 4-6)', price: '7999' },
-                          { label: '₹9,999 (Medium Group / 6-8)', price: '9999' },
-                          { label: '₹11,999 (Big Group / 8-10)', price: '11999' },
-                          { label: '₹15,000 (VIP Lounge / 10-15)', price: '15000' }
-                        ] : [
-                          { label: '₹4,999 (Small Group / 4-6)', price: '4999' },
-                          { label: '₹5,999 (Medium Group / 6-8)', price: '5999' },
-                          { label: '₹7,999 (Big Group / 8-10)', price: '7999' },
-                          { label: '₹9,999 (VIP Lounge / 10-15)', price: '9999' }
-                        ]).map((preset) => (
+                        {[
+                          { label: '₹8,000 (6 Persons • Full Cover)', price: '8000', guests: '6' },
+                          { label: '₹13,000 (9 Persons • Full Cover)', price: '13000', guests: '9' }
+                        ].map((preset) => (
                           <button
                             key={preset.price}
                             type="button"
                             onClick={() => {
                               setTablePrice(preset.price);
+                              setTableGuestCount(preset.guests);
                               setIsCustomTablePrice(false);
                             }}
                             className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
@@ -2120,13 +1955,13 @@ export default function AdminPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs text-zinc-400 uppercase tracking-wider block">Host / Leader Age (21+ Only) *</label>
+                      <label className="text-xs text-zinc-400 uppercase tracking-wider block">Host / Leader Age (18+) *</label>
                       <input
                         type="number"
                         required
-                        min="21"
+                        min="18"
                         max="100"
-                        placeholder="21"
+                        placeholder="18"
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
                         className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-4 py-3 text-sm focus:border-amber-400"
@@ -2197,7 +2032,7 @@ export default function AdminPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. VANGUARD // NOTHING"
+                      placeholder="e.g. THE LAST CALL"
                       value={brandTitle}
                       onChange={(e) => setBrandTitle(e.target.value)}
                       className="w-full rounded-xl bg-zinc-950 border border-zinc-900 px-4 py-3 text-sm gold-border-glow"
@@ -2221,7 +2056,7 @@ export default function AdminPage() {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Saturday, Oct 31st"
+                        placeholder="e.g. 31 DEC 2026"
                         value={brandDate}
                         onChange={(e) => setBrandDate(e.target.value)}
                         className="w-full rounded-xl bg-zinc-950 border border-zinc-900 px-4 py-3 text-sm gold-border-glow"
@@ -2310,7 +2145,7 @@ export default function AdminPage() {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. KAYLA (Berlin)"
+                          placeholder="e.g. THE LAST CALL"
                           value={brandLineupArtist}
                           onChange={(e) => setBrandLineupArtist(e.target.value)}
                           className="w-full rounded-xl bg-zinc-950 border border-zinc-900 px-4 py-3 text-sm gold-border-glow"
@@ -2335,7 +2170,7 @@ export default function AdminPage() {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. AETHER SOUNDS"
+                          placeholder="e.g. HOUSE OF CHAOS"
                           value={brandSupportArtist}
                           onChange={(e) => setBrandSupportArtist(e.target.value)}
                           className="w-full rounded-xl bg-zinc-950 border border-zinc-900 px-4 py-3 text-sm gold-border-glow"
@@ -2677,9 +2512,9 @@ export default function AdminPage() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-8 pb-8 border-b border-zinc-900/60">
             <div className="footer-brand">
-              <a href="#" className="cursor-pointer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/IMG_3217.PNG" alt="Rangilo Raas 2026 Logo" className="h-12 object-contain" />
+              <a href="#" className="cursor-pointer block">
+                <span className="text-[10px] font-bold tracking-[0.3em] text-amber-400 uppercase block">House of Chaos</span>
+                <span className="text-lg font-black tracking-tight text-red-500 uppercase">THE LAST CALL</span>
               </a>
             </div>
             

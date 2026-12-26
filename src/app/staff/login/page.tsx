@@ -88,6 +88,7 @@ export default function StaffLoginPage() {
     localStorage.setItem('staff_user', targetUser);
     localStorage.setItem('staff_gate', gate);
     localStorage.setItem('staff_device', deviceName || 'Generic Gate Scanner');
+    document.cookie = 'staff_authenticated=true; path=/; max-age=86400; SameSite=Lax';
 
     if (targetRole === 'Admin' || targetRole === 'Manager') {
       router.push('/admin');
@@ -109,10 +110,10 @@ export default function StaffLoginPage() {
         className="w-full max-w-md"
       >
         {/* Brand */}
-        <div className="flex flex-col items-center mb-8">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/IMG_3217.PNG" alt="Rangilo Raas 2026 Logo" className="h-16 object-contain mb-2 drop-shadow-[0_0_15px_rgba(225,29,72,0.6)]" />
-          <span className="text-[10px] font-semibold tracking-[0.35em] text-zinc-500 uppercase">RANGILO RAAS 2026 • GATE CONTROL</span>
+        <div className="flex flex-col items-center mb-8 text-center">
+          <span className="text-[10px] font-bold tracking-[0.35em] text-amber-400 uppercase">HOUSE OF CHAOS</span>
+          <h1 className="text-3xl font-black tracking-tight text-red-600 drop-shadow-[0_0_20px_rgba(220,38,38,0.5)] mt-0.5">THE LAST CALL</h1>
+          <span className="text-[10px] font-semibold tracking-[0.3em] text-zinc-400 uppercase mt-1">NEW YEAR NIGHT • 31 DEC 2026 • GATE CONTROL</span>
         </div>
 
         {/* Login Form Panel */}
@@ -157,6 +158,7 @@ export default function StaffLoginPage() {
                     localStorage.removeItem('staff_user');
                     localStorage.removeItem('staff_gate');
                     localStorage.removeItem('staff_device');
+                    document.cookie = 'staff_authenticated=; path=/; max-age=0; SameSite=Lax';
                     setExistingSession(null);
                   }}
                   className="rounded-xl border border-red-500/40 bg-red-500/10 py-2 px-3 text-xs font-semibold text-red-400 hover:bg-red-500 hover:text-white transition-all text-center"
@@ -232,7 +234,7 @@ export default function StaffLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-purple-600 py-3.5 text-sm font-bold tracking-wider text-white transition-all hover:bg-purple-500 active:scale-95 disabled:opacity-50"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-red-600 py-3.5 text-sm font-bold tracking-wider text-white transition-all hover:bg-red-500 active:scale-95 disabled:opacity-50"
             >
               {loading ? 'INITIALIZING...' : 'AUTHORIZE & ENTRY'}
             </button>

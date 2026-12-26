@@ -31,12 +31,11 @@ import {
 import { syncOfflineScans } from '@/lib/syncEngine';
 import { cleanPassCategory, getGroupDetails } from '@/lib/formatters';
 
-type ScanResultState = 'idle' | 'valid' | 'already_used' | 'invalid' | 'banned' | 'invalid_date';
+type ScanResultState = 'idle' | 'valid' | 'already_used' | 'invalid' | 'banned';
 
 interface ScanDetails {
   name: string;
   ticketType: string;
-  validDays?: string;
   guestCount?: number;
   groupName?: string;
   isGroup?: boolean;
@@ -49,11 +48,11 @@ export default function StaffDashboard() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
   
-  // Gate terminal metadata & active date mode (Oct 18 = Day 1, Oct 19 = Day 2)
+  // Gate terminal metadata & single-day event date
   const [gate, setGate] = useState('Gate A');
   const [device, setDevice] = useState('');
   const [role, setRole] = useState('');
-  const [activeScanDate, setActiveScanDate] = useState<'Oct 18' | 'Oct 19'>('Oct 18');
+  const activeScanDate = '31 Dec 2026';
   
   // Local network / storage states
   const [isOnline, setIsOnline] = useState(true);
@@ -229,7 +228,6 @@ export default function StaffDashboard() {
           setResultDetails({
             name: data.guestName,
             ticketType: data.ticketType,
-            validDays: data.validDays,
             guestCount: groupDetails.count,
             groupName: groupDetails.groupName,
             isGroup: groupDetails.isGroup,
@@ -238,17 +236,6 @@ export default function StaffDashboard() {
           });
           playSound('success');
           confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
-        } else if (data.status === 'invalid_date') {
-          setResultState('invalid_date');
-          setResultDetails({
-            name: data.guestName,
-            ticketType: data.ticketType,
-            guestCount: groupDetails.count,
-            groupName: groupDetails.groupName,
-            isGroup: groupDetails.isGroup,
-            message: data.message
-          });
-          playSound('error');
         } else if (data.status === 'already_used') {
           setResultState('already_used');
           setResultDetails({
@@ -332,9 +319,9 @@ export default function StaffDashboard() {
           groupName: groupDetails.groupName,
           isGroup: groupDetails.isGroup,
           entryTime: new Date().toISOString(),
-          message: groupDetails.isGroup 
-            ? `Admit exactly ${groupDetails.count} Members. Entry Granted for ${activeScanDate}.` 
-            : undefined
+          message: groupDetails.isGroup
+            ? `Admit exactly ${groupDetails.count} Persons. Welcome to THE LAST CALL!`
+            : 'Welcome to THE LAST CALL — New Year Night! Entry Granted.'
         });
         playSound('success');
       } else if (res.status === 'already_used') {
@@ -345,18 +332,18 @@ export default function StaffDashboard() {
           guestCount: groupDetails.count,
           groupName: groupDetails.groupName,
           isGroup: groupDetails.isGroup,
-          message: `Already checked in today (${activeScanDate}) at this gate`
+          message: 'Already checked in! Duplicate entry blocked.'
         });
         playSound('error');
-      } else if (res.status === 'invalid_date') {
-        setResultState('invalid');
+      } else if (res.status === 'banned') {
+        setResultState('banned');
         setResultDetails({
           name: ticket.name,
           ticketType: cleanType,
           guestCount: groupDetails.count,
           groupName: groupDetails.groupName,
           isGroup: groupDetails.isGroup,
-          message: `Invalid Pass Date! Pass not valid for ${activeScanDate}.`
+          message: 'Guest has been blacklisted. Entry denied by Security.'
         });
         playSound('error');
       } else {
@@ -426,25 +413,21 @@ export default function StaffDashboard() {
 
   if (!authorized) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#070210] text-pink-400 text-xs tracking-widest uppercase">
+      <div className="flex h-screen items-center justify-center bg-[#060203] text-amber-400 text-xs tracking-widest uppercase">
         VERIFYING GATE TERMINAL CREDENTIALS...
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#070210] text-white">
+    <div className="flex min-h-screen flex-col bg-[#060203] text-white">
       {/* Header */}
-      <header className="border-b border-zinc-900 bg-black/60 px-4 py-3 backdrop-blur-md">
+      <header className="border-b border-zinc-900 bg-black/70 px-4 py-3 backdrop-blur-md">
         <div className="mx-auto flex max-w-md items-center justify-between">
-          <div className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/IMG_3217.PNG" alt="Logo" className="h-7 object-contain" />
-            <div>
-              <span className="text-xs font-black text-red-500 tracking-wider uppercase block">रंगीलो रास GATE TERMINAL</span>
-              <div className="text-[10px] text-zinc-400">
-                {gate} • {device}
-              </div>
+          <div>
+            <span className="text-xs font-black text-red-500 tracking-wider uppercase block">THE LAST CALL • GATE TERMINAL</span>
+            <div className="text-[10px] text-zinc-400">
+              {gate} • {device}
             </div>
           </div>
           
@@ -460,7 +443,15 @@ export default function StaffDashboard() {
             )}
             
             <button 
-              onClick={() => { localStorage.removeItem('staff_authenticated'); router.push('/staff/login'); }}
+              onClick={() => {
+                localStorage.removeItem('staff_authenticated');
+                localStorage.removeItem('staff_role');
+                localStorage.removeItem('staff_user');
+                localStorage.removeItem('staff_gate');
+                localStorage.removeItem('staff_device');
+                document.cookie = 'staff_authenticated=; path=/; max-age=0; SameSite=Lax';
+                router.push('/staff/login');
+              }}
               className="rounded-lg bg-zinc-900 border border-zinc-800 p-1.5 text-zinc-400 hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -469,45 +460,35 @@ export default function StaffDashboard() {
         </div>
       </header>
 
-      {/* Date Switcher Bar */}
-      <div className="bg-zinc-950 border-b border-zinc-900 px-4 py-2">
-        <div className="max-w-md mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-semibold">
-            <Calendar className="w-3.5 h-3.5 text-pink-400" /> Active Gate Date:
+      {/* Single-Day Event Info Bar */}
+      <div className="bg-zinc-950 border-b border-amber-500/15 px-4 py-2">
+        <div className="max-w-md mx-auto flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1.5 text-zinc-400 font-semibold">
+            <Calendar className="w-3.5 h-3.5 text-amber-400" />
+            <span>New Year Night • Club Nirvana</span>
           </div>
-          <div className="flex bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-xs font-bold">
-            <button
-              onClick={() => setActiveScanDate('Oct 18')}
-              className={`px-3 py-1 rounded-md transition ${activeScanDate === 'Oct 18' ? 'bg-pink-600 text-white shadow' : 'text-zinc-400 hover:text-white'}`}
-            >
-              Oct 18 (Day 1)
-            </button>
-            <button
-              onClick={() => setActiveScanDate('Oct 19')}
-              className={`px-3 py-1 rounded-md transition ${activeScanDate === 'Oct 19' ? 'bg-pink-600 text-white shadow' : 'text-zinc-400 hover:text-white'}`}
-            >
-              Oct 19 (Day 2)
-            </button>
-          </div>
+          <span className="px-2.5 py-0.5 rounded-md bg-red-600/20 border border-red-500/30 text-red-300 font-black text-[11px] uppercase">
+            31 DEC 2026
+          </span>
         </div>
       </div>
 
       {/* Main Container */}
       <main className="mx-auto w-full max-w-md flex-1 px-4 py-4 flex flex-col justify-between">
         <div className="flex-1 flex flex-col items-center justify-center py-4">
-          <div className={`relative w-full max-w-xs aspect-square overflow-hidden rounded-3xl border-2 border-pink-500 bg-black ${scannerActive ? 'block' : 'hidden'}`}>
+          <div className={`relative w-full max-w-xs aspect-square overflow-hidden rounded-3xl border-2 border-red-600 bg-black ${scannerActive ? 'block' : 'hidden'}`}>
             <div id="reader" className="w-full h-full"></div>
-            <div className="absolute inset-10 border-2 border-dashed border-pink-400/40 pointer-events-none rounded-xl"></div>
+            <div className="absolute inset-10 border-2 border-dashed border-amber-400/50 pointer-events-none rounded-xl"></div>
           </div>
 
           {!scannerActive && (
             <div className="w-full text-center py-6 flex flex-col items-center gap-2">
-              <div className="rounded-2xl bg-zinc-900/80 border border-pink-500/20 p-4 text-pink-400 mb-2">
-                <QrCode className="h-8 w-8 text-pink-400 mx-auto" />
+              <div className="rounded-2xl bg-zinc-900/80 border border-amber-500/25 p-4 text-amber-400 mb-2">
+                <QrCode className="h-8 w-8 text-amber-400 mx-auto" />
               </div>
-              <h3 className="text-sm font-bold text-white tracking-wider">GATE SCANNER READY ({activeScanDate.toUpperCase()})</h3>
+              <h3 className="text-sm font-bold text-white tracking-wider">GATE SCANNER READY (31 DEC 2026)</h3>
               <p className="text-xs text-zinc-400 max-w-[250px] mx-auto">
-                Tap &quot;Scan QR Code&quot; below to open camera and scan attendee tickets.
+                Tap &quot;Scan QR Code&quot; below to open camera and scan attendee passes.
               </p>
             </div>
           )}
@@ -534,7 +515,7 @@ export default function StaffDashboard() {
           <div className="bg-zinc-900/80 rounded-2xl p-3.5 border border-zinc-800 space-y-2.5">
             <div className="flex justify-between items-center text-xs">
               <span className="text-zinc-400 font-semibold">Offline Gate Manifest:</span>
-              <span className="font-bold text-pink-400">{cachedCount} Tickets Cached</span>
+              <span className="font-bold text-amber-400">{cachedCount} Tickets Cached</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -543,7 +524,7 @@ export default function StaffDashboard() {
                 onClick={handleDownloadCache}
                 className="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-800 py-2.5 text-xs font-bold text-zinc-300 hover:bg-zinc-800 transition"
               >
-                <FolderDown className="h-3.5 w-3.5 text-pink-400" />
+                <FolderDown className="h-3.5 w-3.5 text-amber-400" />
                 {downloading ? 'Caching...' : 'Download Manifest'}
               </button>
               
@@ -552,7 +533,7 @@ export default function StaffDashboard() {
                 onClick={handleSync}
                 className="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-950 border border-zinc-800 py-2.5 text-xs font-bold text-zinc-300 hover:bg-zinc-800 transition"
               >
-                <RefreshCw className={`h-3.5 w-3.5 text-pink-400 ${syncing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 text-amber-400 ${syncing ? 'animate-spin' : ''}`} />
                 Force Sync
               </button>
             </div>
@@ -568,25 +549,22 @@ export default function StaffDashboard() {
               exit={{ opacity: 0 }}
               className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center ${
                 resultState === 'valid' ? 'bg-emerald-950' : 
-                resultState === 'invalid_date' ? 'bg-amber-950' :
                 resultState === 'already_used' ? 'bg-red-950' : 'bg-rose-950'
               }`}
             >
               <div className="max-w-sm space-y-6 w-full">
                 <div className="flex justify-center">
                   {resultState === 'valid' && <CheckCircle2 className="h-24 w-24 text-emerald-400" />}
-                  {resultState === 'invalid_date' && <AlertTriangle className="h-24 w-24 text-amber-400" />}
                   {resultState === 'already_used' && <XCircle className="h-24 w-24 text-rose-500" />}
                   {resultState === 'banned' && <XCircle className="h-24 w-24 text-purple-400 animate-pulse" />}
                   {resultState === 'invalid' && <XCircle className="h-24 w-24 text-red-500" />}
                 </div>
 
                 <div>
-                  <span className="text-xs uppercase tracking-widest text-white/50">ENTRY VERIFICATION ({activeScanDate.toUpperCase()})</span>
+                  <span className="text-xs uppercase tracking-widest text-white/50">ENTRY VERIFICATION (31 DEC 2026)</span>
                   <h2 className="mt-1 text-2xl font-black tracking-wide uppercase text-white">
                     {resultState === 'valid' && '✅ ENTRY ALLOWED'}
-                    {resultState === 'invalid_date' && '🟧 WRONG DATE PASS'}
-                    {resultState === 'already_used' && '🟥 ALREADY SCANNED TODAY'}
+                    {resultState === 'already_used' && '🟥 ALREADY SCANNED'}
                     {resultState === 'banned' && '🚨 BLACKLISTED GUEST'}
                     {resultState === 'invalid' && '❌ INVALID / FAKE TICKET'}
                   </h2>
@@ -634,7 +612,7 @@ export default function StaffDashboard() {
                   </div>
 
                   <div>
-                    <span className="inline-block rounded-full bg-pink-500/20 border border-pink-500/30 px-3 py-1 text-xs font-bold text-pink-300">
+                    <span className="inline-block rounded-full bg-amber-500/20 border border-amber-500/35 px-3 py-1 text-xs font-bold text-amber-300">
                       {cleanPassCategory(resultDetails.ticketType)}
                     </span>
                   </div>
@@ -662,7 +640,7 @@ export default function StaffDashboard() {
       <button
         onClick={toggleScanner}
         className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-black text-white shadow-2xl transition-all ${
-          scannerActive ? 'bg-zinc-800' : 'bg-gradient-to-r from-pink-600 via-rose-600 to-amber-500 animate-pulse'
+          scannerActive ? 'bg-zinc-800' : 'bg-gradient-to-r from-red-700 via-red-600 to-amber-500'
         }`}
       >
         <QrCode className="h-5 w-5" />

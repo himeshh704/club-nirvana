@@ -23,17 +23,6 @@ export async function POST(request: Request) {
     // Clean ticket category so that prices are never stored in category or QR payload
     const cleanCategory = cleanPassCategory(ticket_type);
 
-    // Determine valid_days from explicit parameter or ticket_type string
-    let valid_days: 'day_1' | 'day_2' | 'both' = body.valid_days || 'both';
-    if (!body.valid_days) {
-      const lowerType = ticket_type.toLowerCase();
-      if (lowerType.includes('day 1') && !lowerType.includes('2-day')) {
-        valid_days = 'day_1';
-      } else if (lowerType.includes('day 2') && !lowerType.includes('2-day')) {
-        valid_days = 'day_2';
-      }
-    }
-
     const guestCount = getTicketGuestCount(cleanCategory, body.guest_count || (body.tableGuestCount ? parseInt(String(body.tableGuestCount), 10) : undefined));
     const tableOrGroup = body.table_number ? String(body.table_number).trim() : undefined;
 
@@ -44,7 +33,6 @@ export async function POST(request: Request) {
       i: ticketId,
       n: trimmedName,
       t: cleanCategory,
-      v: valid_days,
       tb: tableOrGroup,
       gc: guestCount
     });
@@ -67,8 +55,8 @@ export async function POST(request: Request) {
           .insert({
             name: trimmedName,
             phone: cleanPhone,
-            email: email || `${cleanPhone.replace(/\D/g, '') || Date.now()}@rangiloraas.com`,
-            age: parseInt(String(age || '20'), 10),
+            email: email || `${cleanPhone.replace(/\D/g, '') || Date.now()}@thelastcall.local`,
+            age: parseInt(String(age || '18'), 10),
             gender: gender || 'General',
             instagram: instagram || null
           })
@@ -95,12 +83,9 @@ export async function POST(request: Request) {
           id: ticketId,
           user_id: userId,
           ticket_type: cleanCategory,
-          valid_days,
           qr_token: qrToken,
           is_used: false,
           is_banned: false,
-          day_1_scanned: false,
-          day_2_scanned: false,
           payment_method: formattedPaymentMethod,
           payment_ref: payment_ref || (price ? `Price: ₹${price}` : null),
           collected_by: collected_by || 'Online Guest Portal'
@@ -113,7 +98,6 @@ export async function POST(request: Request) {
       success: true,
       ticketId,
       ticketType: cleanCategory,
-      validDays: valid_days,
       guestCount,
       groupName: tableOrGroup,
       qrToken,

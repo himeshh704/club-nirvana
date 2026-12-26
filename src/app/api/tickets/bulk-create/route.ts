@@ -50,10 +50,10 @@ export async function POST(request: Request) {
       const chunkPromises = chunk.map(async (guest) => {
         const name = guest.name?.trim();
         const phone = guest.phone?.trim();
-        const email = guest.email?.trim() || `${phone}@placeholder.clubnirvana.local`;
-        const age = guest.age ? parseInt(String(guest.age), 10) : 21;
+        const email = guest.email?.trim() || `${phone}@placeholder.thelastcall.local`;
+        const age = guest.age ? parseInt(String(guest.age), 10) : 18;
         const gender = guest.gender || 'Not Specified';
-        const ticket_type = guest.ticket_type?.trim() || 'Regular';
+        const ticket_type = guest.ticket_type?.trim() || 'Stag Entry';
 
         if (!name || !phone) {
           return {
@@ -65,13 +65,13 @@ export async function POST(request: Request) {
           };
         }
 
-        if (isNaN(age) || age < 21) {
+        if (isNaN(age) || age < 18) {
           return {
             name,
             phone,
             ticketType: ticket_type,
             status: 'ERROR',
-            message: 'Age Limit Restriction: Guests must be 21+ to enter the venue'
+            message: 'Age Limit Restriction: Guests must be 18+ to enter the venue'
           };
         }
 
@@ -124,14 +124,14 @@ export async function POST(request: Request) {
             }
           }
 
-          const allowedTypes = ['Regular', 'VIP', 'Couple', 'Staff', 'Guest List'];
+          const allowedTypes = ['Stag Entry', 'Couple Entry', 'Ladies Entry', 'VIP', 'Staff', 'Guest List', 'Complimentary Pass'];
           const normalizedTicketType = allowedTypes.includes(cleanType) || cleanType.toLowerCase().includes('table')
             ? cleanType
             : cleanType === 'VVIP'
             ? 'VIP'
             : cleanType === 'Couple'
-            ? 'Couple'
-            : cleanType || 'Regular';
+            ? 'Couple Entry'
+            : cleanType || 'Stag Entry';
 
           const ticketId = randomUUID();
           const qrToken = signQRToken({
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
                   name,
                   phone,
                   email,
-                  age: isNaN(age) ? 21 : age,
+                  age: isNaN(age) ? 18 : age,
                   gender,
                   instagram: null
                 })

@@ -6,11 +6,8 @@ export interface OfflineTicket {
   name: string;
   phone: string;
   ticket_type: string;
-  valid_days?: 'both' | 'day_1' | 'day_2' | string;
   guest_count?: number;
   group_name?: string;
-  day_1_scanned?: boolean;
-  day_2_scanned?: boolean;
   qr_token: string;
   is_used: boolean;
   used_at: string | null;
@@ -108,8 +105,8 @@ export async function logOfflineCheckin(
   qrToken: string,
   gate: string,
   scannerDevice: string,
-  scanDate: string = 'Oct 18'
-): Promise<{ status: 'success' | 'already_used' | 'invalid_date' | 'banned' | 'not_found' }> {
+  scanDate: string = '31 Dec 2026'
+): Promise<{ status: 'success' | 'already_used' | 'banned' | 'not_found' }> {
   const db = await getDB();
   if (!db) return { status: 'not_found' };
 
@@ -123,37 +120,13 @@ export async function logOfflineCheckin(
     return { status: 'banned' };
   }
 
-  const validDays = ticket.valid_days || (
-    ticket.ticket_type.toLowerCase().includes('day 1') ? 'day_1' :
-    ticket.ticket_type.toLowerCase().includes('day 2') ? 'day_2' : 'both'
-  );
-
-  // Date validity check
-  if (scanDate === 'Oct 18' && validDays === 'day_2') {
-    return { status: 'invalid_date' };
-  }
-  if (scanDate === 'Oct 19' && validDays === 'day_1') {
-    return { status: 'invalid_date' };
-  }
-
-  // Duplicate entry check
-  if (scanDate === 'Oct 18' && ticket.day_1_scanned) {
-    return { status: 'already_used' };
-  }
-  if (scanDate === 'Oct 19' && ticket.day_2_scanned) {
-    return { status: 'already_used' };
-  }
-  if (validDays !== 'both' && ticket.is_used) {
+  // Single-day event: one-time check-in enforcement
+  if (ticket.is_used) {
     return { status: 'already_used' };
   }
 
   // Update ticket as used locally
   const now = new Date().toISOString();
-  if (scanDate === 'Oct 18') {
-    ticket.day_1_scanned = true;
-  } else {
-    ticket.day_2_scanned = true;
-  }
   ticket.is_used = true;
   ticket.used_at = now;
 
@@ -173,6 +146,7 @@ export async function logOfflineCheckin(
   await tx.objectStore('checkins').add(newCheckin);
   await tx.done;
 
+  void scanDate;
   return { status: 'success' };
 }
 

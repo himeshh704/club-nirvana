@@ -63,6 +63,7 @@ export async function POST(request: Request) {
 
           await supabaseAdmin.from('checkins').insert({
             ticket_id,
+            scan_date: '31 Dec 2026',
             gate: gate || 'Offline Gate',
             scanner_device: scanner_device || deviceName,
             online_or_offline: 'offline',
@@ -127,6 +128,7 @@ export async function POST(request: Request) {
           console.warn(`Sync conflict (race condition): Ticket ${ticket_id} marked used concurrently.`);
           await supabaseAdmin.from('checkins').insert({
             ticket_id,
+            scan_date: '31 Dec 2026',
             gate,
             scanner_device: scanner_device || deviceName,
             online_or_offline: 'offline',
@@ -136,6 +138,7 @@ export async function POST(request: Request) {
           // Log the successful check-in record
           await supabaseAdmin.from('checkins').insert({
             ticket_id,
+            scan_date: '31 Dec 2026',
             gate,
             scanner_device: scanner_device || deviceName,
             online_or_offline: 'offline',
