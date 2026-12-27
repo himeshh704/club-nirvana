@@ -142,7 +142,7 @@ export default function AdminPage() {
   const [brandTime, setBrandTime] = useState('8:00 PM ONWARDS');
   const [brandVenue, setBrandVenue] = useState('CLUB NIRVANA');
   const [brandAddress, setBrandAddress] = useState('Club Nirvana Premium Catering & Party Lawns, Opposite Nirali Dhani, Sidhnath Road, Chopasni Road, Jodhpur-342003, Rajasthan');
-  const [brandColor, setBrandColor] = useState('red');
+  const [brandColor, setBrandColor] = useState('gold');
   const [savingBranding, setSavingBranding] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 

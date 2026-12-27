@@ -11,7 +11,7 @@ const DEFAULT_SETTINGS = {
   time: '8:00 PM ONWARDS',
   venue: 'CLUB NIRVANA',
   address: 'Club Nirvana Premium Catering & Party Lawns, Opposite Nirali Dhani, Sidhnath Road, Chopasni Road, Jodhpur-342003, Rajasthan',
-  accent_color: 'red',
+  accent_color: 'gold',
   lineup_artist: 'THE LAST CALL',
   lineup_genre: 'NEW YEAR NIGHT • LIVE DJ & MUSIC',
   support_artist: 'HOUSE OF CHAOS',

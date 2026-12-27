@@ -43,6 +43,7 @@ SYSTEM_CREDENTIALS_AND_ACCESS.md
 next-env.d.ts
 
 # local & internal
+/backups
 .antigravityignore
 .agent*
 .claude*
